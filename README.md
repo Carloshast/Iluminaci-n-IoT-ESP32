@@ -68,7 +68,4 @@ El repositorio documenta la arquitectura y el comportamiento esperado. No se deb
 
 
 ## Materia
-Internet de las Cosas — Proyecto final académico.
-
-## Seguridad
-Antes de publicar, revisa el repositorio para asegurarte de no incluir contraseñas, tokens, archivos de claves privadas, exportaciones con credenciales ni datos de red privados. Los certificados públicos de CA pueden ser necesarios para la conexión TLS, pero nunca subas claves privadas.
+Internet de las Cosas — Proyecto final
