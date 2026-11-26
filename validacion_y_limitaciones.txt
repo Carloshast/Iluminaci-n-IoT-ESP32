@@ -1,0 +1,29 @@
+VALIDACION DE LA ENTREGA — 24 noviembre 2026
+
+13 pruebas automatizadas de PC: OK (lógica, cola persistente simulada y MQTT/TLS local).
+TLS real en PC con adaptador de streams: conexión, suscripción, QoS1/PUBACK,
+comando entrante durante publicación, PING, CA incorrecta rechazada, identidad
+IP incorrecta rechazada y plazo ante broker silencioso.
+La prueba TLS usa un broker mínimo de prueba, no una instancia de Mosquitto.
+Sintaxis Python de todos los módulos y JavaScript del panel/funciones: OK.
+Flujo Node-RED: enlaces, enrutamiento, cache, validación de comandos y deduplicación: OK.
+
+CONTRASTE CALCULADO (sRGB; colores estáticos del panel):
+#111827 sobre #ffffff: 17.74:1
+#ffffff sobre #1d4ed8: 6.70:1
+#ffffff sobre #991b1b: 8.31:1
+#ffffff sobre #4b5563: 7.56:1
+#6b7280 sobre #ffffff: 4.83:1
+
+Botones: min-height 48px, padding 12px 18px, fuente 18px.
+Inspeccionar medidas renderizadas y tomar capturas para evidencia WCAG.
+
+PENDIENTE EN EL MONTAJE REAL:
+- Cableado, polaridad DO, común RGB, buzzer activo y estabilización PIR.
+- TLS no bloqueante y hilos con el firmware real de tu ESP32.
+- Conexión con tu Mosquitto, sus ACL, NVS y ca.crt auténticos.
+- Importar/Deploy y visualizar el flujo en tu instalación de Node-RED.
+- Prueba de caída de broker, latencia, reenvío y continuidad durante 10 min.
+- Capturas, consumo eléctrico, costo/autonomía reales y auditoría del reporte.
+
+No se ha programado ni probado físicamente tu ESP32 desde esta sesión.

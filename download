@@ -1,0 +1,15 @@
+# Credenciales y secretos
+.env
+.env.*
+!.env.example
+*.key
+secrets/
+credentials/
+config_local.py
+ajustes_locales.py
+
+# Archivos generados
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db

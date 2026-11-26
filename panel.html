@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Iluminación del aula</title>
+<style>
+body{margin:0;background:#f3f4f6;color:#111827;font:18px system-ui,sans-serif}
+main{max-width:960px;margin:auto;padding:24px}h1{font-size:30px}
+section{background:#fff;padding:20px;border:1px solid #6b7280;border-radius:12px;margin:16px 0}
+dl{display:grid;grid-template-columns:minmax(130px,1fr) 2fr;gap:12px}dd{margin:0;font-weight:600}
+.buttons{display:flex;gap:12px;flex-wrap:wrap}button{font:inherit;min-height:48px;padding:12px 18px;background:#1d4ed8;color:white;border:2px solid #1d4ed8;border-radius:8px;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:3px solid #111827;outline-offset:3px}
+button:disabled{background:#4b5563;border-color:#4b5563;cursor:wait}
+#fault{background:#991b1b;color:white;padding:16px;border-radius:8px}
+small{font-size:15px}li{margin:8px 0;overflow-wrap:anywhere}#confirmation{min-height:32px}
+</style></head>
+<body><main>
+<h1>Iluminación inteligente del aula</h1>
+<p id="connection" role="status" aria-live="polite">Esperando estado del dispositivo…</p>
+<p id="fault" role="alert" hidden>FALLO DE SENSOR: revisar cableado y lecturas. El aviso visual permanece al silenciar.</p>
+<section aria-label="Estado de sensores y lámpara"><dl>
+<dt>Modo</dt><dd id="mode">Sin datos</dd><dt>Lámpara</dt><dd id="light">Sin datos</dd>
+<dt>Presencia</dt><dd id="motion">Sin datos</dd><dt>Ambiente</dt><dd id="dark">Sin datos</dd>
+<dt>PIR / DO</dt><dd id="raw">Sin datos</dd><dt>Eventos pendientes</dt><dd id="pending">Sin datos</dd>
+<dt>Tiempo encendida</dt><dd id="on">Sin datos</dd><dt>Ahorro estimado</dt><dd id="saving">Sin datos</dd>
+</dl><small>El PIR detecta movimiento. El ahorro compara una lámpara hipotética siempre encendida con el tiempo de encendido del prototipo desde su último reinicio. No es una medición de consumo eléctrico.</small></section>
+<section aria-label="Control remoto"><h2>Control de la luz</h2><div class="buttons">
+<button type="button" data-action="AUTO">Modo automático</button>
+<button type="button" data-action="ON">Manual: encender</button>
+<button type="button" data-action="OFF">Manual: apagar</button>
+<button type="button" data-action="ACK">Silenciar alarma</button>
+<button type="button" data-action="GET">Consultar estado</button></div>
+<p id="confirmation" role="status" aria-live="polite">Los comandos requieren confirmación del ESP32.</p></section>
+<section><h2>Últimos eventos</h2><ol id="events"><li>Esperando eventos…</li></ol></section>
+</main><script>
+const el=id=>document.getElementById(id);
+let pending=null, busy=false;
+function confirm(text){el('confirmation').textContent=text;}
+async function refresh(){
+ try {
+  const response=await fetch('/iluminacion/api',{cache:'no-store'});
+  if(!response.ok)throw Error('HTTP '+response.status);
+  const state=await response.json(), t=state.telemetry;
+  const fresh=t && Date.now()-state.telemetry_at<20000;
+  el('connection').textContent=state.status==='offline'?'ESP32 desconectado (offline)':state.status==='online'?(fresh?'ESP32 conectado · MQTTS activo':'ESP32 online · sin telemetría reciente'):'Estado MQTT desconocido';
+  if(t){
+   el('mode').textContent=t.mode==='AUTO'?'Automático':'Manual';
+   el('light').textContent=t.light==='ON'?'Luz encendida':'Luz apagada';
+   el('motion').textContent=t.warming_up?'PIR estabilizándose (60 s al inicio)':t.motion?'Movimiento detectado':'Sin movimiento actual';
+   el('dark').textContent=t.dark?'Ambiente oscuro':'Ambiente iluminado';
+   el('raw').textContent=t.pir_raw+' / '+t.ldr_raw;
+   el('pending').textContent=t.events_pending+' · descartados: '+t.events_dropped;
+   el('on').textContent=t.light_on_s+' s';
+   el('saving').textContent=t.saving_est_pct+' % · '+t.saved_est_kwh+' kWh · referencia '+t.reference_lamp_w+' W';
+   el('fault').hidden=!t.fault;
+  }
+  if(pending){
+   const answer=(state.responses||[]).find(x=>x.req_id===pending.id);
+   if(answer){confirm(answer.ok?'Comando confirmado por ESP32: '+answer.mode+' / '+answer.light:'Comando rechazado: '+answer.error);pending=null;}
+   else if(Date.now()-pending.at>10000){confirm('Sin confirmación del ESP32. Comprueba Wi-Fi, broker y permisos MQTT.');pending=null;}
+  }
+  if(state.events && state.events.length){
+   el('events').replaceChildren(...state.events.slice(-15).reverse().map(e=>{const li=document.createElement('li');li.textContent=e.type+' · '+e.detail+' · boot '+e.boot+' / seq '+e.seq;return li;}));
+  }
+ }catch(error){el('connection').textContent='No se puede consultar Node-RED: '+error.message;}
+ finally{setTimeout(refresh,1000);}
+}
+document.querySelectorAll('button[data-action]').forEach(button=>button.addEventListener('click',async()=>{
+ if(busy || pending){confirm('Espera la confirmación del comando anterior.');return;}
+ busy=true;
+ const action=button.dataset.action;
+ const cmd=action==='AUTO'?{mode:'AUTO'}:action==='ON'||action==='OFF'?{mode:'MANUAL',state:action}:action==='ACK'?{ack:true}:{};
+ cmd.req_id=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8);
+ pending={id:cmd.req_id,at:Date.now()};
+ confirm('Enviando comando; esperando confirmación…');
+ try{
+  const r=await fetch('/iluminacion/comando',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(cmd)});
+  if(!r.ok)throw Error('HTTP '+r.status);
+ }catch(e){pending=null;confirm('No se pudo enviar el comando: '+e.message);}
+ finally{busy=false;}
+}));
+refresh();
+</script></body></html>
